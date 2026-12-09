@@ -68,16 +68,14 @@ router.post(
         });
       }
 
+      console.log("Sending audio to speech service...");
+
       const form = new FormData();
 
-      form.append(
-        "file",
-        fs.createReadStream(req.file.path),
-        {
-          filename: req.file.originalname || "recording.webm",
-          contentType: req.file.mimetype || "audio/webm"
-        }
-      );
+      form.append("file", fs.createReadStream(req.file.path), {
+        filename: req.file.originalname || "recording.webm",
+        contentType: req.file.mimetype || "audio/webm"
+      });
 
       const response = await axios.post(
         `${speechServiceUrl.replace(/\/$/, "")}/transcribe`,
@@ -86,9 +84,11 @@ router.post(
           headers: form.getHeaders(),
           maxBodyLength: Infinity,
           maxContentLength: Infinity,
-          timeout: 180000
+          timeout: 600000
         }
       );
+
+      console.log("Transcription completed successfully.");
 
       return res.status(200).json({
         success: true,
@@ -104,22 +104,39 @@ router.post(
     } catch (err) {
       console.error("SPEECH SERVICE ERROR:", {
         message: err.message,
+        code: err.code,
         status: err.response?.status,
         response: err.response?.data
       });
 
-      return res.status(err.response?.status || 500).json({
+      let statusCode = 500;
+      let errorMessage = "Speech transcription failed.";
+
+      if (err.code === "ECONNABORTED") {
+        statusCode = 504;
+        errorMessage = "Speech transcription timed out. Please try a shorter recording.";
+      } else if (err.response) {
+        statusCode = err.response.status || 500;
+        errorMessage =
+          err.response.data?.detail ||
+          err.response.data?.message ||
+          err.message;
+      } else {
+        errorMessage = err.message || errorMessage;
+      }
+
+      return res.status(statusCode).json({
         success: false,
-        message:
-          err.response?.data?.detail ||
-          err.response?.data?.message ||
-          err.message ||
-          "Speech transcription failed."
+        message: errorMessage
       });
 
     } finally {
       if (req.file?.path) {
-        fs.promises.unlink(req.file.path).catch(console.error);
+        try {
+          await fs.promises.unlink(req.file.path);
+        } catch (cleanupError) {
+          console.error("Temporary audio cleanup failed:", cleanupError.message);
+        }
       }
     }
   }

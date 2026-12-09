@@ -78,10 +78,10 @@ export default function App() {
       setNotice("");
 
       const { data } = await api.post(
-        "/transcriptions/transcribe",
-        form,
-        { timeout: 180000 }
-      );
+  "/transcriptions/transcribe",
+  form,
+  { timeout: 600000 }
+);
 
       console.log("TRANSCRIPTION RESPONSE:", data);
 

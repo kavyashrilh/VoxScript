@@ -8,7 +8,7 @@ app = FastAPI(title="VoxScript Speech Service")
 
 # Load model once at startup
 model = WhisperModel(
-    "small",
+    "base",
     device="cpu",
     compute_type="int8"
 )
